@@ -191,3 +191,11 @@ ALTER TABLE cs2.advice ADD COLUMN IF NOT EXISTS told_at     TIMESTAMPTZ;
 -- tips only 'betano' lines. m_model keeps the model's own rating to compare.
 ALTER TABLE cs2.priced ADD COLUMN IF NOT EXISTS m_from  TEXT;
 ALTER TABLE cs2.priced ADD COLUMN IF NOT EXISTS m_model NUMERIC;
+
+-- Valorant round lines, stored only - nothing prices, tips or settles them yet.
+-- A one-off check (29 Nov 2026) found Betano prices them like CS2's; settled
+-- lines will say whether Valorant's own score shape (kappa) disagrees.
+-- Same columns and market names as bk_event/odds: Betano uses the same codes.
+-- INCLUDING ALL copies the primary keys too; foreign keys are never copied.
+CREATE TABLE IF NOT EXISTS cs2.val_event (LIKE cs2.bk_event INCLUDING ALL);
+CREATE TABLE IF NOT EXISTS cs2.val_odds (LIKE cs2.odds INCLUDING ALL);

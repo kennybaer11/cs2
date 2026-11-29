@@ -53,9 +53,11 @@ def _upsert(conn, table: str, cols: list[str], rows: list[dict], key: list[str])
         cur.executemany(sql, [[r.get(c) for c in cols] for r in rows])
 
 
-def save_odds(conn, bookmaker: str, e: dict, rows: list[dict]):
+def save_odds(conn, bookmaker: str, e: dict, rows: list[dict], game: str = "cs2"):
+    """game 'valorant' writes cs2.val_event/val_odds, which nothing prices yet."""
+    ev_t, odds_t = ("val_event", "val_odds") if game == "valorant" else ("bk_event", "odds")
     with conn.cursor() as cur:
-        cur.execute("""INSERT INTO cs2.bk_event (bookmaker, event_id, kickoff, league, team1, team2, url)
+        cur.execute(f"""INSERT INTO cs2.{ev_t} (bookmaker, event_id, kickoff, league, team1, team2, url)
                        VALUES (%s,%s,%s,%s,%s,%s,%s)
                        ON CONFLICT (bookmaker, event_id) DO UPDATE
                           SET kickoff=EXCLUDED.kickoff, league=EXCLUDED.league,
@@ -63,7 +65,7 @@ def save_odds(conn, bookmaker: str, e: dict, rows: list[dict]):
                     (bookmaker, e["event_id"], e["kickoff"], e["league"], e["team1"], e["team2"],
                      e.get("url")))
         cur.executemany(
-            """INSERT INTO cs2.odds (bookmaker, event_id, market, map_num, team, side, line,
+            f"""INSERT INTO cs2.{odds_t} (bookmaker, event_id, market, map_num, team, side, line,
                                      price, price_open)
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT (bookmaker, event_id, market, map_num, team, side, line) DO UPDATE

@@ -102,3 +102,29 @@ tells Telegram:
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\Users\kenny\cs2\betano_local.ps1
 ```
+
+## Valorant: lines stored, nothing priced
+
+A one-off check (29 Nov 2026, `valorant/`) asked whether Betano prices
+Valorant's round lines more loosely than CS2's. It does not seem to: the same
+market codes, the score shape that fits its totals and handicaps is the same
+as CS2's (kappa 18-20), and the margin is a little higher (8.1% v 7.2% per
+two-way line). Overtime is overpriced in both games (Betano ~16%, history
+10-11%), but backing "no overtime" at ~1.11 only breaks even.
+
+Fitted on Liquipedia history alone, Valorant's kappa comes out near 10, which
+would flag many unders. That is probably the own ratings being weak (map
+winner log-loss 0.683 v 0.693 for a coin), not the shape, and only settled
+lines can say. So `betano_local.ps1` now also stores Valorant's lines, after
+CS2's, in `cs2.val_event` / `cs2.val_odds`; nothing prices, tips or settles
+them yet.
+
+```bash
+python odds.py --game valorant      # store Betano's Valorant lines
+python valorant/collect.py          # Liquipedia map scores -> valorant/data/maps.csv
+python valorant/check.py fit        # Valorant score shape, kappa by walk-forward log-loss
+python valorant/check.py lines 18   # stored Valorant lines v CS2's, same method
+```
+
+Liquipedia's Valorant pages fill their matches from its database, so the
+scores are only in the rendered page (one parse call per page, 30 s apart).

@@ -65,11 +65,12 @@ def _get(path: str) -> dict:
     return body["data"]
 
 
-def leagues() -> list[dict]:
+def leagues(game: str = "Counter Strike") -> list[dict]:
+    """A game's leagues; game is Betano's region name ('Counter Strike', 'Valorant')."""
     out = []
     for group in _get("/api/sport/esports/").get("regionGroups", []):
         for region in group.get("regions", []):
-            if region.get("name") != "Counter Strike":
+            if region.get("name") != game:
                 continue
             for lg in region.get("leagues", []):
                 out.append({"name": lg.get("name", ""), "url": lg.get("url", "")})
