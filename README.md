@@ -19,6 +19,12 @@ comes just before play, so the map itself is unknown):
 
 All of them follow from one distribution of the map's final score.
 
+Chance and Fortuna refuse scripts, so their lines are read from an open tab of
+their site (`chance_tab.js`, `fortuna_tab.js`, pasted into the console) and
+checked with `chance_check.py` / `fortuna_check.py`. Nothing from them is
+stored or advised. Fortuna has round handicaps, totals on map 1 only, and
+player kills on map 1; no team rounds, overtime or exact score.
+
 ## Data
 
 Liquipedia's Counter-Strike wiki through its MediaWiki API
