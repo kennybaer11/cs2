@@ -26,6 +26,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "!! odds.py exited $LASTEXITCODE - stoppin
 & $py price.py --store --top 0
 & $py advice.py
 & $py notify.py
-# Valorant lines: stored only, for settling later. Its failure never stops CS2.
-& $py odds.py --game valorant
-if ($LASTEXITCODE -ne 0) { Write-Host "!! odds.py --game valorant exited $LASTEXITCODE" }
+# Valorant, LoL and Dota 2 lines: stored only, for checking later. A failure
+# never stops CS2.
+foreach ($g in "valorant", "lol", "dota2") {
+    & $py odds.py --game $g
+    if ($LASTEXITCODE -ne 0) { Write-Host "!! odds.py --game $g exited $LASTEXITCODE" }
+}

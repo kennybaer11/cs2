@@ -74,3 +74,23 @@ def save_odds(conn, bookmaker: str, e: dict, rows: list[dict], game: str = "cs2"
               r["side"] or "", r["line"] or 0, r["price"], r["price"])
              for r in rows if r.get("price")])
     conn.commit()
+
+
+def save_raw(conn, bookmaker: str, e: dict, rows: list[dict], game: str):
+    """Every market of a match, unparsed: cs2.esport_event/esport_odds."""
+    with conn.cursor() as cur:
+        cur.execute("""INSERT INTO cs2.esport_event (bookmaker, event_id, game, kickoff, league, team1, team2, url)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                       ON CONFLICT (bookmaker, event_id) DO UPDATE
+                          SET kickoff=EXCLUDED.kickoff, league=EXCLUDED.league,
+                              url=EXCLUDED.url, last_seen=now()""",
+                    (bookmaker, e["event_id"], game, e["kickoff"], e["league"], e["team1"], e["team2"],
+                     e.get("url")))
+        cur.executemany(
+            """INSERT INTO cs2.esport_odds (bookmaker, event_id, mtype, market, selection, line, price, price_open)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+               ON CONFLICT (bookmaker, event_id, mtype, market, selection, line) DO UPDATE
+                  SET price=EXCLUDED.price, last_seen=now()""",
+            [(bookmaker, e["event_id"], r["mtype"], r["market"], r["selection"], r["line"],
+              r["price"], r["price"]) for r in rows])
+    conn.commit()

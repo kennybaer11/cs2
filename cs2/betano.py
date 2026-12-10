@@ -134,16 +134,31 @@ def _team_rounds_names(markets: list[dict], event: dict) -> dict[tuple[str, str]
     return out
 
 
-def event_odds(event: dict) -> list[dict]:
-    """Every selection of the round markets, one row each."""
+def event_markets(event: dict) -> list[dict]:
+    """Every market of a match as Betano sends it (two requests: the match, then
+    its all-markets tab)."""
     path = "/api" + event["url"]
     data = _get(path)
     tabs = data.get("markets") or data.get("nonBetBuilderTabs") or []
     alls = [t["id"] for t in tabs if t.get("type") in ("all", "allmarkets")]
     ev = _get(f"{path}?bt={alls[0]}")["event"] if alls else data.get("event", {})
+    return ev.get("markets", [])
+
+
+def raw_rows(markets: list[dict]) -> list[dict]:
+    """One row per selection of every market, unparsed (cs2.esport_odds)."""
+    return [{"mtype": str(m.get("type")), "market": m.get("name", ""), "selection": sel.get("name", ""),
+             "line": sel.get("handicap") or 0, "price": sel.get("price")}
+            for m in markets for sel in m.get("selections", []) if sel.get("price")]
+
+
+def event_odds(event: dict, markets: list[dict] | None = None) -> list[dict]:
+    """Every selection of the round markets, one row each."""
+    if markets is None:
+        markets = event_markets(event)
     rows = []
-    teams_of = _team_rounds_names(ev.get("markets", []), event)
-    for m in ev.get("markets", []):
+    teams_of = _team_rounds_names(markets, event)
+    for m in markets:
         kind = MARKETS.get(str(m.get("type")))
         mm = _MAP.search(m.get("name", ""))
         if not kind or not mm:

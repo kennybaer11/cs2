@@ -199,3 +199,37 @@ ALTER TABLE cs2.priced ADD COLUMN IF NOT EXISTS m_model NUMERIC;
 -- INCLUDING ALL copies the primary keys too; foreign keys are never copied.
 CREATE TABLE IF NOT EXISTS cs2.val_event (LIKE cs2.bk_event INCLUDING ALL);
 CREATE TABLE IF NOT EXISTS cs2.val_odds (LIKE cs2.odds INCLUDING ALL);
+
+-- Every Betano market of an e-sport match as Betano names it, with no parsing:
+-- LoL and Dota 2 (nothing models them), and the CS2/Valorant markets the round
+-- tables leave out (match winner, series score, pistol rounds, player kills,
+-- odd/even). Stored to check later, once results are in, whether any of them
+-- is mispriced. game: cs2, valorant, lol, dota2.
+CREATE TABLE IF NOT EXISTS cs2.esport_event (
+  bookmaker   TEXT NOT NULL,
+  event_id    TEXT NOT NULL,
+  game        TEXT NOT NULL,
+  kickoff     TIMESTAMPTZ NOT NULL,
+  league      TEXT,
+  team1       TEXT NOT NULL,
+  team2       TEXT NOT NULL,
+  url         TEXT,
+  first_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (bookmaker, event_id)
+);
+
+CREATE TABLE IF NOT EXISTS cs2.esport_odds (
+  bookmaker   TEXT    NOT NULL,
+  event_id    TEXT    NOT NULL,
+  mtype       TEXT    NOT NULL,           -- Betano's market type code (TMPW, TDFB, 1000186, ...)
+  market      TEXT    NOT NULL,           -- its title, e.g. 'First Blood (Mapa 1)'
+  selection   TEXT    NOT NULL,           -- e.g. 'Team Liquid', 'Více než 48.5', '2 - 1'
+  line        NUMERIC NOT NULL DEFAULT 0, -- Betano's handicap field
+  price       NUMERIC NOT NULL,
+  price_open  NUMERIC NOT NULL,
+  first_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (bookmaker, event_id, mtype, market, selection, line),
+  FOREIGN KEY (bookmaker, event_id) REFERENCES cs2.esport_event (bookmaker, event_id) ON DELETE CASCADE
+);
