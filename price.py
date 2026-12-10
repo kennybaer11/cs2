@@ -43,7 +43,8 @@ def norm(name: str) -> str:
 
 
 # Bookmaker names that no Liquipedia key or title matches: bookmaker -> Liquipedia.
-ALIAS = {"Natus Vincere Juniors": "Natus Vincere Junior"}
+ALIAS = {"Natus Vincere Juniors": "Natus Vincere Junior",
+         "The One": "1w Team"}           # 1win, renamed at Betano
 
 
 def team_index(conn) -> dict[str, str]:
@@ -106,8 +107,18 @@ def main():
         ev = pd.read_sql("""SELECT * FROM cs2.bk_event WHERE kickoff > now() ORDER BY kickoff""", conn)
         odds = pd.read_sql("""SELECT o.* FROM cs2.odds o JOIN cs2.bk_event e USING (bookmaker, event_id)
                                WHERE e.kickoff > now()""", conn)
+        # Started matches settle.py could not link because a team had no page
+        # when they were priced (a name only known later, or an alias added
+        # since): give them their pages now, so the next settle links them.
+        late = conn.execute("""SELECT bookmaker, event_id, team1, team2, team1_page, team2_page
+                                 FROM cs2.bk_event WHERE kickoff <= now() AND match_id IS NULL
+                                  AND (team1_page IS NULL OR team2_page IS NULL)""").fetchall()
 
     rows, unmatched, pages = [], set(), {}
+    for bk, ev_id, t1, t2, p1, p2 in late:
+        p1, p2 = p1 or idx.get(norm(t1)), p2 or idx.get(norm(t2))
+        if p1 and p2:
+            pages[(bk, ev_id)] = (p1, p2)
     for e in ev.itertuples():
         p1, p2 = idx.get(norm(e.team1)), idx.get(norm(e.team2))
         for name, p in ((e.team1, p1), (e.team2, p2)):
