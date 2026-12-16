@@ -95,6 +95,13 @@ sides of the line, at most one tip per map, quarter-Kelly stakes shared per
 match. A tip is rewritten until its match starts and locked by the database
 from then on; settle.py settles the tips with the lines.
 
+**Leans** (`cs2.lean`, from 16 Dec 2026): a map whose best line has +1% to
++10% value gets a lean instead, by the same rules, stored and settled like a
+tip but not announced on Telegram. They are a trial: the +10% bar gave 2 tips
+in five weeks, and on the lines since 12 Nov a +1% bar gave 35 settled bets at
++16% flat, too few to tell from luck. Their own table keeps them out of the tip
+record and the site's tip page; drop them if ~150-200 settled show no edge.
+
 ## On the server
 
 `deploy/run_cs2.sh` in the posession repo runs every three hours on the

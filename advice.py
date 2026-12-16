@@ -1,4 +1,4 @@
-"""Write cs2.advice - the tips - from the model's prices (cs2.priced).
+"""Write cs2.advice - the tips - and cs2.lean from the model's prices (cs2.priced).
 
     python advice.py            # after price.py --store
 
@@ -13,6 +13,11 @@ The rules, as for the tennis tips:
     MAX_ODDS, and a price on both sides of the line (to take the margin out).
     Overtime is left out: its "yes" is a 6.0 long shot;
   - at most one tip per map: the line with the best blended edge;
+  - a map whose best line has +1% to +10% (LEAN_EDGE to EDGE) gets a lean
+    instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026, when
+    the +10% bar had given 2 tips in five weeks. On the lines since 12 Nov a
+    +1% bar gave 35 settled bets, +16% flat, too few to tell from luck. Its
+    own table keeps the tip record as it is;
   - stake: quarter Kelly on the chance blended half and half with the
     bookmaker's, scaled down above odds of 3.0, 1-10 tenths of a unit, and the
     tips on one match share the largest single stake between them.
@@ -30,6 +35,8 @@ import psycopg
 from dotenv import load_dotenv
 
 EDGE = 0.10
+LEAN_EDGE = 0.01
+TABLES = {"advice": "tips", "lean": "leans"}
 MIN_ODDS, MAX_ODDS = 1.40, 4.50
 MARKETS = ["rounds", "handicap", "team_rounds"]
 BLEND = 0.75
@@ -66,6 +73,49 @@ CANDIDATES = """
        AND p.m_from = 'betano'      -- strength from Betano's own map price (11 Nov 2026)"""
 
 
+def write(cur, table, best, events, version):
+    """Write one map's best line per map to cs2.advice or cs2.lean; withdraw what
+    is no longer advised there. Returns (matches, withdrawn)."""
+    # Stakes: each tip's own, then one budget per match shared in proportion.
+    by_match = defaultdict(list)
+    for k, t in best.items():
+        t["own"] = stake(t["p"], t["odds"])
+        by_match[k[:2]].append(t)
+    for tips in by_match.values():
+        budget, want = max(t["own"] for t in tips), sum(t["own"] for t in tips)
+        for t in tips:
+            t["rating"] = max(1, round(t["own"] * budget / want))
+
+    for (bk, ev, slot), t in best.items():
+        kickoff, league, t1, t2 = events[(bk, ev)]
+        cur.execute(f"""
+            INSERT INTO cs2.{table} (bookmaker, event_id, slot, kickoff, league, team1, team2,
+                                    map_num, market, team, side, line, odds, p_model, p_raw,
+                                    edge, rating, backed, code_version)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s)
+            ON CONFLICT (bookmaker, event_id, slot) DO UPDATE SET
+              kickoff=EXCLUDED.kickoff, market=EXCLUDED.market, team=EXCLUDED.team,
+              side=EXCLUDED.side, line=EXCLUDED.line, odds=EXCLUDED.odds,
+              p_model=EXCLUDED.p_model, p_raw=EXCLUDED.p_raw, edge=EXCLUDED.edge,
+              rating=EXCLUDED.rating, backed=true, code_version=EXCLUDED.code_version,
+              advised_at=now()
+            WHERE cs2.{table}.kickoff > now() AND NOT cs2.{table}.placed
+              AND cs2.{table}.told_at IS NULL""",  # announced: locked, like placed
+                    (bk, ev, slot, kickoff, league, t1, t2, t["map_num"], t["market"],
+                     t["team"], t["side"], t["line"], t["odds"], t["p"], t["p_raw"],
+                     t["edge"], t["rating"], version))
+
+    # Advised before, not now: keep the last advice, marked withdrawn - unless
+    # Telegram has announced it: the announcement is the bet, sent once and
+    # never revised, so the site and the record keep what was sent.
+    keep = [f"{bk}|{ev}|{slot}" for bk, ev, slot in best]
+    cur.execute(f"""
+        UPDATE cs2.{table} SET backed = false, advised_at = now()
+         WHERE backed AND kickoff > now() AND NOT placed AND told_at IS NULL
+           AND NOT (bookmaker || '|' || event_id || '|' || slot = ANY(%s))""", (keep,))
+    return len(by_match), cur.rowcount
+
+
 def main():
     load_dotenv()
     version = code_version()
@@ -80,51 +130,18 @@ def main():
             q_book = (1 / price) / (1 / price + 1 / other)
             p = BLEND * p_raw + (1 - BLEND) * q_book
             edge = p * price - 1
-            if edge < EDGE:
+            if edge < LEAN_EDGE:
                 continue
             k = (bk, ev, f"map{map_num}")
             if k not in best or edge > best[k]["edge"]:
                 best[k] = {"map_num": map_num, "market": market, "team": team, "side": side,
                            "line": line, "odds": price, "p": p, "p_raw": p_raw, "edge": edge}
 
-        # Stakes: each tip's own, then one budget per match shared in proportion.
-        by_match = defaultdict(list)
-        for k, t in best.items():
-            t["own"] = stake(t["p"], t["odds"])
-            by_match[k[:2]].append(t)
-        for tips in by_match.values():
-            budget, want = max(t["own"] for t in tips), sum(t["own"] for t in tips)
-            for t in tips:
-                t["rating"] = max(1, round(t["own"] * budget / want))
-
-        for (bk, ev, slot), t in best.items():
-            kickoff, league, t1, t2 = events[(bk, ev)]
-            cur.execute("""
-                INSERT INTO cs2.advice (bookmaker, event_id, slot, kickoff, league, team1, team2,
-                                        map_num, market, team, side, line, odds, p_model, p_raw,
-                                        edge, rating, backed, code_version)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s)
-                ON CONFLICT (bookmaker, event_id, slot) DO UPDATE SET
-                  kickoff=EXCLUDED.kickoff, market=EXCLUDED.market, team=EXCLUDED.team,
-                  side=EXCLUDED.side, line=EXCLUDED.line, odds=EXCLUDED.odds,
-                  p_model=EXCLUDED.p_model, p_raw=EXCLUDED.p_raw, edge=EXCLUDED.edge,
-                  rating=EXCLUDED.rating, backed=true, code_version=EXCLUDED.code_version,
-                  advised_at=now()
-                WHERE cs2.advice.kickoff > now() AND NOT cs2.advice.placed
-                  AND cs2.advice.told_at IS NULL""",  # announced: locked, like placed
-                        (bk, ev, slot, kickoff, league, t1, t2, t["map_num"], t["market"],
-                         t["team"], t["side"], t["line"], t["odds"], t["p"], t["p_raw"],
-                         t["edge"], t["rating"], version))
-
-        # Advised before, not now: keep the last advice, marked withdrawn - unless
-        # Telegram has announced it: the announcement is the bet, sent once and
-        # never revised, so the site and the record keep what was sent.
-        keep = [f"{bk}|{ev}|{slot}" for bk, ev, slot in best]
-        cur.execute("""
-            UPDATE cs2.advice SET backed = false, advised_at = now()
-             WHERE backed AND kickoff > now() AND NOT placed AND told_at IS NULL
-               AND NOT (bookmaker || '|' || event_id || '|' || slot = ANY(%s))""", (keep,))
-        withdrawn = cur.rowcount
+        report = []
+        for table in TABLES:
+            mine = {k: t for k, t in best.items() if (t["edge"] >= EDGE) == (table == "advice")}
+            n_matches, withdrawn = write(cur, table, mine, events, version)
+            report.append(f"{len(mine)} {TABLES[table]} on {n_matches} matches, {withdrawn} withdrawn")
 
         # The start time is not part of the bet: a placed tip or one no longer
         # advised still follows the bookmaker's (the Major's matches moved
@@ -135,7 +152,13 @@ def main():
              WHERE (e.bookmaker, e.event_id) = (a.bookmaker, a.event_id)
                AND a.kickoff > now() AND a.kickoff <> e.kickoff""")
         moved = cur.rowcount
-    print(f"{len(best)} tips on {len(by_match)} matches, {withdrawn} withdrawn, {moved} start times moved")
+        cur.execute("""
+            UPDATE cs2.lean a SET kickoff = e.kickoff
+              FROM cs2.bk_event e
+             WHERE (e.bookmaker, e.event_id) = (a.bookmaker, a.event_id)
+               AND a.kickoff > now() AND a.kickoff <> e.kickoff""")
+        moved += cur.rowcount
+    print("; ".join(report) + f"; {moved} start times moved")
     return 0
 
 

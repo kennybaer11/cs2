@@ -168,8 +168,8 @@ BEGIN
        IS DISTINCT FROM
      (OLD.market, OLD.team, OLD.side, OLD.line, OLD.odds, OLD.p_model, OLD.edge, OLD.backed,
       OLD.kickoff, OLD.rating) THEN
-    RAISE EXCEPTION 'cs2.advice %/%/% is locked: the match started at %',
-      OLD.bookmaker, OLD.event_id, OLD.slot, OLD.kickoff;
+    RAISE EXCEPTION 'cs2.% %/%/% is locked: the match started at %',
+      TG_TABLE_NAME, OLD.bookmaker, OLD.event_id, OLD.slot, OLD.kickoff;
   END IF;
   RETURN NEW;
 END $$ LANGUAGE plpgsql;
@@ -233,3 +233,20 @@ CREATE TABLE IF NOT EXISTS cs2.esport_odds (
   PRIMARY KEY (bookmaker, event_id, mtype, market, selection, line),
   FOREIGN KEY (bookmaker, event_id) REFERENCES cs2.esport_event (bookmaker, event_id) ON DELETE CASCADE
 );
+
+-- Leans: the best line of a map at +1% to +10% blended edge, below a tip's
+-- bar. Same columns and the same lock as cs2.advice, kept in their own table so
+-- the tip record (and the site's tip page, which reads cs2.advice) stays as it
+-- is. On trial from 16 Dec 2026: kept only if their record shows an edge.
+CREATE TABLE IF NOT EXISTS cs2.lean (LIKE cs2.advice INCLUDING ALL);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'lean_event_fk') THEN
+    ALTER TABLE cs2.lean ADD CONSTRAINT lean_event_fk FOREIGN KEY (bookmaker, event_id)
+      REFERENCES cs2.bk_event (bookmaker, event_id);
+  END IF;
+END $$;
+DROP TRIGGER IF EXISTS lean_locked ON cs2.lean;
+CREATE TRIGGER lean_locked BEFORE UPDATE ON cs2.lean
+  FOR EACH ROW EXECUTE FUNCTION cs2.advice_locked();
+CREATE OR REPLACE RULE lean_no_delete AS ON DELETE TO cs2.lean
+  WHERE OLD.kickoff <= now() DO INSTEAD NOTHING;
