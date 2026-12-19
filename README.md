@@ -19,10 +19,13 @@ comes just before play, so the map itself is unknown):
 
 All of them follow from one distribution of the map's final score.
 
-Chance and Fortuna refuse scripts, so their lines are read from an open tab of
-their site (`chance_tab.js`, `fortuna_tab.js`, pasted into the console) and
-checked with `chance_check.py` / `fortuna_check.py`. Nothing from them is
-stored or advised. Fortuna has round handicaps, totals on map 1 only, and
+Chance and Fortuna refuse scripts. Chance is read by hand from an open tab
+(`chance_tab.js`, pasted into the console) and checked with `chance_check.py`.
+Fortuna is read every 3 hours by `fortuna_local.py` (scheduled task "cs2
+Fortuna", via `fortuna_local.ps1`): a background Chrome on the PC opens its CS2
+page and reads the API from inside it, one request every 2 seconds, stopping on
+any refusal. Every Fortuna market is stored unparsed in `cs2.esport_odds`
+(bookmaker `fortuna`); nothing is advised from it yet. Fortuna has round handicaps, totals on map 1 only, and
 player kills on map 1; no team rounds, overtime or exact score.
 
 ## Data
