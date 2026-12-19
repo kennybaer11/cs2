@@ -6,17 +6,18 @@ The rules, as for the tennis tips:
 
   - team strength on each map is Betano's own (its map-winner price; see
     price.py), so a tip comes from the shape of the map, never from the model
-    rating a team differently; the chance is then blended 3:1 with Betano's own
-    for the line itself (margin taken out),
-    so a tip needs the model AND some room against the market;
-  - a tip needs EDGE (+10%) on that blended chance, odds between MIN_ODDS and
+    rating a team differently. From 20 Dec 2026 the model's chance on the line
+    is taken as it is (BLEND = 1.0); until then it was blended 3:1 with
+    Betano's own, which left the model too little room to disagree (2 tips in
+    five weeks). Replayed on 40,658 settled sides since 12 Nov: blend 1.0 with
+    a +5% bar gave 10 tips, +40% flat; mixing our own team ratings into the
+    strength lost at every weight (-4% to -66%), so strength stays Betano's;
+  - a tip needs EDGE (+5%) on that chance, odds between MIN_ODDS and
     MAX_ODDS, and a price on both sides of the line (to take the margin out).
     Overtime is left out: its "yes" is a 6.0 long shot;
   - at most one tip per map: the line with the best blended edge;
-  - a map whose best line has +1% to +10% (LEAN_EDGE to EDGE) gets a lean
-    instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026, when
-    the +10% bar had given 2 tips in five weeks. On the lines since 12 Nov a
-    +1% bar gave 35 settled bets, +16% flat, too few to tell from luck. Its
+  - a map whose best line has +1% to +5% (LEAN_EDGE to EDGE) gets a lean
+    instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026. Its
     own table keeps the tip record as it is;
   - stake: quarter Kelly on the chance blended half and half with the
     bookmaker's, scaled down above odds of 3.0, 1-10 tenths of a unit, and the
@@ -34,12 +35,12 @@ from collections import defaultdict
 import psycopg
 from dotenv import load_dotenv
 
-EDGE = 0.10
+EDGE = 0.05
 LEAN_EDGE = 0.01
 TABLES = {"advice": "tips", "lean": "leans"}
 MIN_ODDS, MAX_ODDS = 1.40, 4.50
 MARKETS = ["rounds", "handicap", "team_rounds"]
-BLEND = 0.75
+BLEND = 1.0                 # the model's chance alone (0.75 until 20 Dec 2026)
 
 
 def code_version():

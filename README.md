@@ -89,14 +89,19 @@ on 20 Nov (42 matches) the own ratings lost at every blend weight.
 python advice.py            # after price.py --store: cs2.advice, the tips on betken.cz/esport
 ```
 
-The same rules as the tennis tips: the model's chance blended 3:1 with
-Betano's own (margin out), +10% value or more, odds 1.40-4.50, a price on both
+The model's chance on the line (strength from Betano's map price, the shape
+from the model), +5% value or more, odds 1.40-4.50, a price on both
 sides of the line, at most one tip per map, quarter-Kelly stakes shared per
 match. A tip is rewritten until its match starts and locked by the database
 from then on; settle.py settles the tips with the lines.
 
+Until 20 Dec 2026 the chance was blended 3:1 with Betano's and the bar was
++10%: 2 tips in five weeks. Replayed on 40,658 sides settled since 12 Nov,
+the model's chance alone with a +5% bar gave 10 tips (+40% flat, a small
+sample); adding our own team ratings to the strength lost at every weight.
+
 **Leans** (`cs2.lean`, from 16 Dec 2026): a map whose best line has +1% to
-+10% value gets a lean instead, by the same rules, stored and settled like a
++5% value gets a lean instead, by the same rules, stored and settled like a
 tip but not announced on Telegram. They are a trial: the +10% bar gave 2 tips
 in five weeks, and on the lines since 12 Nov a +1% bar gave 35 settled bets at
 +16% flat, too few to tell from luck. Their own table keeps them out of the tip
