@@ -164,10 +164,10 @@ CREATE OR REPLACE FUNCTION cs2.advice_locked() RETURNS trigger AS $$
 BEGIN
   IF OLD.kickoff <= now() AND
      (NEW.market, NEW.team, NEW.side, NEW.line, NEW.odds, NEW.p_model, NEW.edge, NEW.backed,
-      NEW.kickoff, NEW.rating)
+      NEW.kickoff, NEW.rating, to_jsonb(NEW)->>'book')
        IS DISTINCT FROM
      (OLD.market, OLD.team, OLD.side, OLD.line, OLD.odds, OLD.p_model, OLD.edge, OLD.backed,
-      OLD.kickoff, OLD.rating) THEN
+      OLD.kickoff, OLD.rating, to_jsonb(OLD)->>'book') THEN
     RAISE EXCEPTION 'cs2.% %/%/% is locked: the match started at %',
       TG_TABLE_NAME, OLD.bookmaker, OLD.event_id, OLD.slot, OLD.kickoff;
   END IF;
@@ -250,3 +250,9 @@ CREATE TRIGGER lean_locked BEFORE UPDATE ON cs2.lean
   FOR EACH ROW EXECUTE FUNCTION cs2.advice_locked();
 CREATE OR REPLACE RULE lean_no_delete AS ON DELETE TO cs2.lean
   WHERE OLD.kickoff <= now() DO INSTEAD NOTHING;
+
+-- Where to place the tip: the book with the better price on the line (advice.py,
+-- from 20 Dec 2026), betano or fortuna. bookmaker/event_id stay Betano's match,
+-- whose team order and result settle it. NULL: before then, at bookmaker.
+ALTER TABLE cs2.advice ADD COLUMN IF NOT EXISTS book TEXT;
+ALTER TABLE cs2.lean   ADD COLUMN IF NOT EXISTS book TEXT;

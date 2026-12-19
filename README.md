@@ -19,13 +19,21 @@ comes just before play, so the map itself is unknown):
 
 All of them follow from one distribution of the map's final score.
 
-Chance and Fortuna refuse scripts. Chance is read by hand from an open tab
-(`chance_tab.js`, pasted into the console) and checked with `chance_check.py`.
+**Best price.** Each Betano line is priced at whichever book pays more:
+Betano, Fortuna or Chance (`cs2/books.py`, the same line at another book read
+in the last 90 minutes). The model's chance stays the same; only the odds, and
+the book the tip names (`book` in cs2.advice / cs2.lean), change.
+
+Chance and Fortuna refuse scripts. Chance is read on request from an open tab
+(`chance_tab.js`, pasted into the console), saved as JSON and stored with
+`python tab_load.py chance rows.json`, which re-runs advice.py; notify.py sends
+any new tip on its next run. Sazka (Allwyn) is read on request in a browser too;
+its reader goes into tab_load.py the first time it is read.
 Fortuna is read every 3 hours by `fortuna_local.py` (scheduled task "cs2
 Fortuna", via `fortuna_local.ps1`): a background Chrome on the PC opens its CS2
 page and reads the API from inside it, one request every 2 seconds, stopping on
 any refusal. Every Fortuna market is stored unparsed in `cs2.esport_odds`
-(bookmaker `fortuna`); nothing is advised from it yet. Fortuna has round handicaps, totals on map 1 only, and
+(bookmaker `fortuna`). Fortuna has round handicaps, totals on map 1 only, and
 player kills on map 1; no team rounds, overtime or exact score.
 
 ## Data

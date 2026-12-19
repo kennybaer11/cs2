@@ -32,7 +32,7 @@ PRAGUE = ZoneInfo("Europe/Prague")
 TELEGRAM_LIMIT = 3500
 SITE = "https://betken.cz/esport"
 RATING_STEP = 2            # a stake move worth its own message
-BOOKS = {"betano": "Betano", "chance": "Chance"}
+BOOKS = {"betano": "Betano", "chance": "Chance", "fortuna": "Fortuna"}
 MARKETS = {"rounds": "total rounds", "handicap": "round handicap", "team_rounds": "team rounds"}
 
 # What a tip is, for "has it changed": the bet itself, not its price.
@@ -86,10 +86,10 @@ def describe(r, changed=False):
             was = bet_text(m, int(t), s, float(ln), r["team1"], r["team2"])
         out.append(f"{tip(was, r['told_rating'])} → "
                    f"{tip(now if r['backed'] else None, r['rating'], float(r['odds']))} · "
-                   f"{BOOKS.get(r['bookmaker'], r['bookmaker'])}")
+                   f"{BOOKS.get(r.get('book') or r['bookmaker'], r.get('book') or r['bookmaker'])}")
     else:
         out.append(f"{tip(now, r['rating'], float(r['odds']))} · edge {float(r['edge']):+.1%} · "
-                   f"{BOOKS.get(r['bookmaker'], r['bookmaker'])}")
+                   f"{BOOKS.get(r.get('book') or r['bookmaker'], r.get('book') or r['bookmaker'])}")
     return "\n".join(out)
 
 

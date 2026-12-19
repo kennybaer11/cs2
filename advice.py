@@ -15,6 +15,12 @@ The rules, as for the tennis tips:
   - a tip needs EDGE (+5%) on that chance, odds between MIN_ODDS and
     MAX_ODDS, and a price on both sides of the line (to take the margin out).
     Overtime is left out: its "yes" is a 6.0 long shot;
+  - each line is priced at whichever book pays more: Betano, Fortuna (read
+    every 3 hours) or Chance (read on request), the others' same line read in
+    the last 90 minutes (cs2/books.py); the tip names that book (book), and
+    keeps Betano's match, team order and result. The model's chance and
+    Betano's no-vig price stay as they were: only the odds change. From 20 Dec 2026: on 41 lines both priced on 10 Dec, taking the
+    better price cut the margin from about 8.5% to 7.1%;
   - at most one tip per map: the line with the best blended edge;
   - a map whose best line has +1% to +5% (LEAN_EDGE to EDGE) gets a lean
     instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026. Its
@@ -34,6 +40,8 @@ from collections import defaultdict
 
 import psycopg
 from dotenv import load_dotenv
+
+from cs2 import books
 
 EDGE = 0.05
 LEAN_EDGE = 0.01
@@ -92,19 +100,19 @@ def write(cur, table, best, events, version):
         cur.execute(f"""
             INSERT INTO cs2.{table} (bookmaker, event_id, slot, kickoff, league, team1, team2,
                                     map_num, market, team, side, line, odds, p_model, p_raw,
-                                    edge, rating, backed, code_version)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s)
+                                    edge, rating, backed, code_version, book)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s,%s)
             ON CONFLICT (bookmaker, event_id, slot) DO UPDATE SET
               kickoff=EXCLUDED.kickoff, market=EXCLUDED.market, team=EXCLUDED.team,
               side=EXCLUDED.side, line=EXCLUDED.line, odds=EXCLUDED.odds,
               p_model=EXCLUDED.p_model, p_raw=EXCLUDED.p_raw, edge=EXCLUDED.edge,
               rating=EXCLUDED.rating, backed=true, code_version=EXCLUDED.code_version,
-              advised_at=now()
+              book=EXCLUDED.book, advised_at=now()
             WHERE cs2.{table}.kickoff > now() AND NOT cs2.{table}.placed
               AND cs2.{table}.told_at IS NULL""",  # announced: locked, like placed
                     (bk, ev, slot, kickoff, league, t1, t2, t["map_num"], t["market"],
                      t["team"], t["side"], t["line"], t["odds"], t["p"], t["p_raw"],
-                     t["edge"], t["rating"], version))
+                     t["edge"], t["rating"], version, t["book"]))
 
     # Advised before, not now: keep the last advice, marked withdrawn - unless
     # Telegram has announced it: the announcement is the bet, sent once and
@@ -121,14 +129,23 @@ def main():
     load_dotenv()
     version = code_version()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
+        alt = books.betano_lines(conn)
         cur.execute(CANDIDATES, (MARKETS,))
         best, events = {}, {}
+        better = 0
         for (bk, ev, kickoff, league, t1, t2, map_num, market, team, side, line, price,
              p_raw, other) in cur.fetchall():
             events[(bk, ev)] = (kickoff, league, t1, t2)
-            if not other or not (MIN_ODDS <= price <= MAX_ODDS):
+            if not other:
                 continue
-            q_book = (1 / price) / (1 / price + 1 / other)
+            q_book = (1 / price) / (1 / price + 1 / other)      # Betano's own pair, margin out
+            book = bk
+            f = alt.get((ev, market, map_num, team, side, line))
+            if f and f[0] > price:
+                price, book = f
+                better += 1
+            if not (MIN_ODDS <= price <= MAX_ODDS):
+                continue
             p = BLEND * p_raw + (1 - BLEND) * q_book
             edge = p * price - 1
             if edge < LEAN_EDGE:
@@ -136,9 +153,10 @@ def main():
             k = (bk, ev, f"map{map_num}")
             if k not in best or edge > best[k]["edge"]:
                 best[k] = {"map_num": map_num, "market": market, "team": team, "side": side,
-                           "line": line, "odds": price, "p": p, "p_raw": p_raw, "edge": edge}
+                           "line": line, "odds": price, "p": p, "p_raw": p_raw, "edge": edge,
+                           "book": book}
 
-        report = []
+        report = [f"Other books priced {len(alt)} Betano lines, higher on {better}"]
         for table in TABLES:
             mine = {k: t for k, t in best.items() if (t["edge"] >= EDGE) == (table == "advice")}
             n_matches, withdrawn = write(cur, table, mine, events, version)
