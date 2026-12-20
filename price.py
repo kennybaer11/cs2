@@ -44,7 +44,8 @@ def norm(name: str) -> str:
 
 # Bookmaker names that no Liquipedia key or title matches: bookmaker -> Liquipedia.
 ALIAS = {"Natus Vincere Juniors": "Natus Vincere Junior",
-         "The One": "1w Team"}           # 1win, renamed at Betano
+         "The One": "1w Team",            # 1win, renamed at Betano
+         "NT Esports": "Nice Try"}        # Betano's name; Nice Try at Fortuna and Chance
 
 
 def team_index(conn) -> dict[str, str]:

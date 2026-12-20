@@ -27,8 +27,9 @@ the book the tip names (`book` in cs2.advice / cs2.lean), change.
 Chance and Fortuna refuse scripts. Chance is read on request from an open tab
 (`chance_tab.js`, pasted into the console), saved as JSON and stored with
 `python tab_load.py chance rows.json`, which re-runs advice.py; notify.py sends
-any new tip on its next run. Sazka (Allwyn) is read on request in a browser too;
-its reader goes into tab_load.py the first time it is read.
+any new tip on its next run. Sazka (Allwyn) has no round lines on CS2
+(checked 20 Dec 2026: match and map winners, maps ±1.5 and over/under 2.5
+only), so it has no reader.
 Fortuna is read every 3 hours by `fortuna_local.py` (scheduled task "cs2
 Fortuna", via `fortuna_local.ps1`): a background Chrome on the PC opens its CS2
 page and reads the API from inside it, one request every 2 seconds, stopping on
