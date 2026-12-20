@@ -100,19 +100,19 @@ def write(cur, table, best, events, version):
         cur.execute(f"""
             INSERT INTO cs2.{table} (bookmaker, event_id, slot, kickoff, league, team1, team2,
                                     map_num, market, team, side, line, odds, p_model, p_raw,
-                                    edge, rating, backed, code_version, book)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s,%s)
+                                    edge, rating, backed, code_version, book, book_url)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true,%s,%s,%s)
             ON CONFLICT (bookmaker, event_id, slot) DO UPDATE SET
               kickoff=EXCLUDED.kickoff, market=EXCLUDED.market, team=EXCLUDED.team,
               side=EXCLUDED.side, line=EXCLUDED.line, odds=EXCLUDED.odds,
               p_model=EXCLUDED.p_model, p_raw=EXCLUDED.p_raw, edge=EXCLUDED.edge,
               rating=EXCLUDED.rating, backed=true, code_version=EXCLUDED.code_version,
-              book=EXCLUDED.book, advised_at=now()
+              book=EXCLUDED.book, book_url=EXCLUDED.book_url, advised_at=now()
             WHERE cs2.{table}.kickoff > now() AND NOT cs2.{table}.placed
               AND cs2.{table}.told_at IS NULL""",  # announced: locked, like placed
                     (bk, ev, slot, kickoff, league, t1, t2, t["map_num"], t["market"],
                      t["team"], t["side"], t["line"], t["odds"], t["p"], t["p_raw"],
-                     t["edge"], t["rating"], version, t["book"]))
+                     t["edge"], t["rating"], version, t["book"], t["book_url"]))
 
     # Advised before, not now: keep the last advice, marked withdrawn - unless
     # Telegram has announced it: the announcement is the bet, sent once and
@@ -129,7 +129,7 @@ def main():
     load_dotenv()
     version = code_version()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
-        alt = books.betano_lines(conn)
+        alt, pages = books.betano_lines(conn)
         cur.execute(CANDIDATES, (MARKETS,))
         best, events = {}, {}
         better = 0
@@ -139,10 +139,10 @@ def main():
             if not other:
                 continue
             q_book = (1 / price) / (1 / price + 1 / other)      # Betano's own pair, margin out
-            book = bk
+            book, book_url = bk, None
             f = alt.get((ev, market, map_num, team, side, line))
             if f and f[0] > price:
-                price, book = f
+                price, book, book_url = f
                 better += 1
             if not (MIN_ODDS <= price <= MAX_ODDS):
                 continue
@@ -154,13 +154,20 @@ def main():
             if k not in best or edge > best[k]["edge"]:
                 best[k] = {"map_num": map_num, "market": market, "team": team, "side": side,
                            "line": line, "odds": price, "p": p, "p_raw": p_raw, "edge": edge,
-                           "book": book}
+                           "book": book, "book_url": book_url}
 
         report = [f"Other books priced {len(alt)} Betano lines, higher on {better}"]
         for table in TABLES:
             mine = {k: t for k, t in best.items() if (t["edge"] >= EDGE) == (table == "advice")}
             n_matches, withdrawn = write(cur, table, mine, events, version)
             report.append(f"{len(mine)} {TABLES[table]} on {n_matches} matches, {withdrawn} withdrawn")
+            # The other book's match page, for the site's link. Not part of the bet,
+            # so it is filled in on tips already announced or placed too.
+            for (ev, book), url in pages.items():
+                cur.execute(f"""UPDATE cs2.{table} SET book_url = %s
+                                  WHERE bookmaker = 'betano' AND event_id = %s AND book = %s
+                                    AND kickoff > now() AND book_url IS DISTINCT FROM %s""",
+                            (url, ev, book, url))
 
         # The start time is not part of the bet: a placed tip or one no longer
         # advised still follows the bookmaker's (the Major's matches moved

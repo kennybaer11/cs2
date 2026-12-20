@@ -51,6 +51,7 @@ READ = """async () => {
       for (const f of d.fixtures || d || [])
         if (f.kind === 'PREMATCH' && f.startDatetime - Date.now() < 7 * 24 * 3600e3)
           out.fixtures.push({id: f.id, start: f.startDatetime, tour: t.name,
+            path: [f.sportSeoName, f.categorySeoName, f.tournamentSeoName, f.seoName].join('/'),
             home: sp((f.participants.find(p => p.type === 'HOME') || {}).name),
             away: sp((f.participants.find(p => p.type === 'AWAY') || {}).name)});
     }
@@ -111,7 +112,8 @@ def main():
         if not rows:
             continue
         e = {"event_id": f["id"], "kickoff": datetime.fromtimestamp(f["start"] / 1000).astimezone(),
-             "league": f["tour"].strip(), "team1": f["home"], "team2": f["away"], "url": None}
+             "league": f["tour"].strip(), "team1": f["home"], "team2": f["away"],
+             "url": "https://www.ifortuna.cz/sazeni/" + f["path"] if f.get("path") else None}
         kinds = Counter(r["mtype"] for r in rows)
         log.info("%s  %s - %s  [%s]  %d prices  rounds %d, handicap %d, map winner %d, kills %d",
                  e["kickoff"].strftime("%d.%m %H:%M"), e["team1"], e["team2"], e["league"], len(rows),

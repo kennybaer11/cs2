@@ -252,7 +252,10 @@ CREATE OR REPLACE RULE lean_no_delete AS ON DELETE TO cs2.lean
   WHERE OLD.kickoff <= now() DO INSTEAD NOTHING;
 
 -- Where to place the tip: the book with the better price on the line (advice.py,
--- from 20 Dec 2026), betano or fortuna. bookmaker/event_id stay Betano's match,
+-- from 20 Dec 2026), betano, fortuna or chance. bookmaker/event_id stay Betano's match,
 -- whose team order and result settle it. NULL: before then, at bookmaker.
 ALTER TABLE cs2.advice ADD COLUMN IF NOT EXISTS book TEXT;
+-- That book's own match page, for the site's link (Fortuna and Chance).
+ALTER TABLE cs2.advice ADD COLUMN IF NOT EXISTS book_url TEXT;
 ALTER TABLE cs2.lean   ADD COLUMN IF NOT EXISTS book TEXT;
+ALTER TABLE cs2.lean   ADD COLUMN IF NOT EXISTS book_url TEXT;

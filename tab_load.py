@@ -28,7 +28,8 @@ def chance(rows):
     for mid, start, comp, home, away, table, box, cell, odd in rows:
         e, prices = out.setdefault(str(mid), ({
             "event_id": str(mid), "kickoff": datetime.fromisoformat(start.replace("Z", "+00:00")),
-            "league": comp, "team1": home, "team2": away, "url": None}, []))
+            "league": comp, "team1": home, "team2": away,
+            "url": f"https://www.chance.cz/kurzy/zapas/esporty/{mid}"}, []))
         prices.append({"mtype": box or "", "market": table, "selection": cell, "line": 0,
                        "price": float(odd)})
     return out

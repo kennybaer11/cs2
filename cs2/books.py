@@ -11,7 +11,8 @@ so advice.py can price a Betano line at whichever book pays more.
 All count overtime, as Betano's do. A match is paired with a Betano one by the
 two teams' Liquipedia pages (price.team_index), or their names, and a start
 within three hours. A price older than FRESH is not used, so a tip is never
-made on a price the book may have moved since.
+made on a price the book may have moved since, nor is one missing from the
+match's latest read (the book took that line down).
 """
 
 import re
@@ -62,39 +63,43 @@ def parse(book: str, mtype: str, market: str, sel: str, home: str, away: str):
     return None
 
 
-def betano_lines(conn) -> dict[tuple, tuple[float, str]]:
-    """{(betano event_id, market, map_num, team, side, line): (best price, book)} over the
-    other books, for Betano matches still to start, in Betano's team order."""
+def betano_lines(conn) -> tuple[dict, dict]:
+    """{(betano event_id, market, map_num, team, side, line): (best price, book, match page)}
+    over the other books, for Betano matches still to start, in Betano's team order;
+    and {(betano event_id, book): that book's match page}."""
     from price import norm, team_index
     idx = team_index(conn)
     page = lambda n: (idx.get(norm(n)), norm(n))
     bet = conn.execute("""SELECT event_id, kickoff, team1, team2 FROM cs2.bk_event
                            WHERE bookmaker = 'betano' AND kickoff > now()""").fetchall()
-    other = conn.execute("""SELECT bookmaker, event_id, kickoff, team1, team2 FROM cs2.esport_event
+    other = conn.execute("""SELECT bookmaker, event_id, kickoff, team1, team2, url FROM cs2.esport_event
                              WHERE bookmaker = ANY(%s) AND game = 'cs2' AND kickoff > now()""",
                          (list(BOOKS),)).fetchall()
-    pair = {}                         # (book, id) -> (betano id, flipped, home, away)
-    for book, oid, ok, o1, o2 in other:
+    pair = {}                         # (book, id) -> (betano id, flipped, home, away, url)
+    for book, oid, ok, o1, o2, url in other:
         p1, p2 = page(o1), page(o2)
         for bid, bk, b1, b2 in bet:
             if abs((bk - ok).total_seconds()) > 3 * 3600:
                 continue
             q1, q2 = page(b1), page(b2)
             if _same(p1, q1) and _same(p2, q2):
-                pair[(book, oid)] = (bid, False, o1, o2)
+                pair[(book, oid)] = (bid, False, o1, o2, url)
             elif _same(p1, q2) and _same(p2, q1):
-                pair[(book, oid)] = (bid, True, o1, o2)
+                pair[(book, oid)] = (bid, True, o1, o2, url)
+    pages = {(v[0], book): v[4] for (book, _), v in pair.items() if v[4]}
     if not pair:
-        return {}
-    rows = conn.execute("""SELECT bookmaker, event_id, mtype, market, selection, price::float
-                             FROM cs2.esport_odds
-                            WHERE bookmaker = ANY(%s) AND last_seen > now() - %s""",
+        return {}, pages
+    rows = conn.execute("""SELECT o.bookmaker, o.event_id, o.mtype, o.market, o.selection, o.price::float
+                             FROM cs2.esport_odds o
+                             JOIN cs2.esport_event e USING (bookmaker, event_id)
+                            WHERE o.bookmaker = ANY(%s) AND o.last_seen > now() - %s
+                              AND o.last_seen > e.last_seen - interval '1 minute'""",
                         (list(BOOKS), FRESH)).fetchall()
     out = {}
     for book, oid, mtype, market, sel, price in rows:
         if (book, oid) not in pair:
             continue
-        bid, flip, home, away = pair[(book, oid)]
+        bid, flip, home, away, url = pair[(book, oid)]
         k = parse(book, mtype, market, sel, home, away)
         if not k:
             continue
@@ -103,5 +108,5 @@ def betano_lines(conn) -> dict[tuple, tuple[float, str]]:
             team = 3 - team
         key = (bid, market_, n, team, side, line)
         if key not in out or price > out[key][0]:
-            out[key] = (price, book)
-    return out
+            out[key] = (price, book, url)
+    return out, pages
