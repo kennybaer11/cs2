@@ -108,7 +108,7 @@ def build(rows, changed=False):
                   f"version before it.</i>\n<a href=\"{SITE}\">CS2 tips</a>")
     else:
         header = f"🎮 <b>New CS2 tips</b> - {n}"
-        footer = ("\n\n<i>CS2 round lines at +5% value or more, at most one per map. A new model, "
+        footer = ("\n\n<i>CS2 round lines at +1% value or more, at most one per map. A new model, "
                   f"not yet proven against Betano - small stakes. \"Down to\" is the lowest price "
                   f"still worth taking if the odds drop.</i>\n<a href=\"{SITE}\">CS2 tips</a>")
     messages, current = [], header

@@ -11,8 +11,11 @@ The rules, as for the tennis tips:
     Betano's own, which left the model too little room to disagree (2 tips in
     five weeks). Replayed on 40,658 settled sides since 12 Nov: blend 1.0 with
     a +5% bar gave 10 tips, +40% flat; mixing our own team ratings into the
-    strength lost at every weight (-4% to -66%), so strength stays Betano's;
-  - a tip needs EDGE (+5%) on that chance, odds between MIN_ODDS and
+    strength lost at every weight (-4% to -66%), so strength stays Betano's.
+    From 21 Dec 2026 the bar is +1%: on 42,776 sides to 20 Dec the model's
+    chance matched results at every odds level, and one tip per map at +1%
+    gave 44 tips (~8 a week) at +14% flat, against 11 at +5%;
+  - a tip needs EDGE (+1%) on that chance, odds between MIN_ODDS and
     MAX_ODDS, and a price on both sides of the line (to take the margin out).
     Overtime is left out: its "yes" is a 6.0 long shot;
   - each line is priced at whichever book pays more: Betano, Fortuna (read
@@ -22,8 +25,9 @@ The rules, as for the tennis tips:
     Betano's no-vig price stay as they were: only the odds change. From 20 Dec 2026: on 41 lines both priced on 10 Dec, taking the
     better price cut the margin from about 8.5% to 7.1%;
   - at most one tip per map: the line with the best blended edge;
-  - a map whose best line has +1% to +5% (LEAN_EDGE to EDGE) gets a lean
-    instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026. Its
+  - a map whose best line has 0% to +1% (LEAN_EDGE to EDGE) gets a lean
+    instead, in cs2.lean, by the same rules: on trial from 16 Dec 2026 (+1%
+    to +5% until 21 Dec, when those became tips). Its
     own table keeps the tip record as it is;
   - stake: quarter Kelly on the chance blended half and half with the
     bookmaker's, scaled down above odds of 3.0, 1-10 tenths of a unit, and the
@@ -43,8 +47,8 @@ from dotenv import load_dotenv
 
 from cs2 import books
 
-EDGE = 0.05
-LEAN_EDGE = 0.01
+EDGE = 0.01
+LEAN_EDGE = 0.0
 TABLES = {"advice": "tips", "lean": "leans"}
 MIN_ODDS, MAX_ODDS = 1.40, 4.50
 MARKETS = ["rounds", "handicap", "team_rounds"]
